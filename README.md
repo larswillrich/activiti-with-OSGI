@@ -1,12 +1,12 @@
 # activiti-with-OSGI
 
-A small sandbox project that runs a BPMN 2.0 process on the **Activiti 5.9**
-process engine, wired together with **Spring 3.1** and an in-memory **H2**
+A small sandbox project that runs a BPMN 2.0 process on the **Activiti 5.22.0**
+process engine, wired together with **Spring 4.3** and an in-memory **H2**
 database. The process calls plain Java classes as service tasks, so it shows
 the two common ways of hooking business logic into Activiti:
 
 - a `JavaDelegate` (`services.Service_JavaDelegate`), and
-- an `ActivityBehavior` (`services.Service_ActivitiBehaviour`).
+- an `ActivityBehavior` (`services.Service_ActivitiBehaviour`, extends `AbstractBpmnActivityBehavior` and leaves the activity after printing).
 
 > The name mentions OSGi, but the project does not contain OSGi bundle
 > metadata (no `MANIFEST.MF`, no Blueprint/Declarative Services) yet. It is a
@@ -45,8 +45,8 @@ Example: start the process with a short duration, e.g. `runtimeService.startProc
 | Area | Technology |
 | --- | --- |
 | Language | Java, source/target 1.8 (`maven.compiler.*` in `pom.xml`) |
-| Process engine | Activiti 5.9 (`activiti-engine`, `activiti-spring`) |
-| DI / transactions | Spring 3.1.1 (context, JDBC, tx, test) |
+| Process engine | Activiti 5.22.0 (`activiti-engine`, `activiti-spring`) |
+| DI / transactions | Spring 4.3.30 (context, JDBC, tx, ORM, test); `spring.version` in `pom.xml` |
 | Persistence | H2 (in-memory, test scope), OpenJPA 1.2.2 as JPA provider |
 | Logging | java.util.logging routed to SLF4J via `jul-to-slf4j`, log4j config for tests |
 | Tests | JUnit 4.13.2, SpringJUnit4ClassRunner, `java.lang.reflect.Proxy` stubs for engine interfaces |
@@ -63,7 +63,7 @@ src/main/java/services/                   Service tasks used by the BPMN process
 src/main/resources/diagrams/              BPMN process definition
 src/test/java/services/                   Unit tests for the service tasks (no engine)
   ├─ Service_JavaDelegateTest.java        duration parsing and execution
-  └─ Service_ActivitiBehaviourTest.java   execution with and without business key
+  └─ Service_ActivitiBehaviourTest.java   business key message (leaving is tested by the process test)
 src/test/java/transaction/                Integration test and its Spring context
   ├─ TestingTransaction.java              deploys, runs and checks the process
   ├─ AbstractTest.java                    routes java.util.logging to SLF4J
@@ -77,8 +77,8 @@ src/test/java/log4j*.{xml,properties}     test logging configuration
 - JDK 8 (the CI uses Temurin 8; the code targets Java 1.8 bytecode, so newer
   JDKs that still support `-source 8` should work too)
 - Maven 3.x
-- Network access to Maven Central and to the Activiti repository configured
-  in `pom.xml`
+- Network access to Maven Central (Activiti 5.22.0 is published there; the
+  former Alfresco repository is no longer used)
 
 ## Build and run
 
@@ -89,7 +89,7 @@ mvn test
 ```
 
 - `services.Service_JavaDelegateTest` and `services.Service_ActivitiBehaviourTest`
-  check the duration handling and the service behavior without an engine.
+  check the duration handling and the log message without an engine.
 - `transaction.TestingTransaction` deploys `MyProcess`, starts an instance
   with `workDurationMs = 0`, executes the one async job manually, and asserts
   that exactly one job ran and that no instance of the process is left.
@@ -142,9 +142,10 @@ control.
 - `custom-persistence.xml` lists the class `org.activiti.spring.test.jpa.LoanRequest`,
   which is an example entity from the Activiti sources and is not part of this
   project. The JPA setup is therefore not exercised meaningfully yet.
-- The Activiti Maven repository is reached through `maven.alfresco.com`,
-  which may no longer be available; if the build cannot resolve Activiti, use
-  Maven Central or a local mirror.
+- The project moved from Activiti 5.9 (only available on the Alfresco
+  repository, which is gone) to Activiti 5.22.0 from Maven Central. The
+  Spring line was raised from 3.1 to 4.3 because `activiti-spring` 5.22
+  requires Spring 4, and the JPA API is now `javax.persistence-api` 2.2.
 
 ## License
 
