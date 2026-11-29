@@ -33,6 +33,7 @@
 			<groupId>junit</groupId>
 			<artifactId>junit</artifactId>
 			<version>4.10</version>
+			<scope>test</scope>
 		</dependency>
 		<dependency>
 			<groupId>org.apache.tiles</groupId>
@@ -135,8 +136,24 @@
 	<repositories>
 		<repository>
 			<id>Activiti</id>
-			<url>http://maven.alfresco.com/nexus/content/repositories/activiti</url>
+			<url>https://maven.alfresco.com/nexus/content/repositories/activiti</url>
 		</repository>
 	</repositories>
+
+	<build>
+		<!-- Spring XML configuration and log4j files live next to the test classes
+		     in src/test/java; copy them to the test classpath as Eclipse already does. -->
+		<testResources>
+			<testResource>
+				<directory>src/test/java</directory>
+				<excludes>
+					<exclude>**/*.java</exclude>
+				</excludes>
+			</testResource>
+			<testResource>
+				<directory>src/test/resources</directory>
+			</testResource>
+		</testResources>
+	</build>
 
 </project>

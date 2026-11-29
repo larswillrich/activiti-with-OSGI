@@ -1,13 +1,13 @@
 package transaction;
 
-import java.util.Iterator;
+import static org.junit.Assert.assertEquals;
+
 import java.util.List;
 
 import org.activiti.engine.ManagementService;
 import org.activiti.engine.ProcessEngine;
 import org.activiti.engine.RepositoryService;
 import org.activiti.engine.RuntimeService;
-import org.activiti.engine.TaskService;
 import org.activiti.engine.runtime.Job;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -15,17 +15,19 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit4.SpringJUnit4ClassRunner;
 
-import transaction.AbstractTest;
-
+/**
+ * Deploys the sample BPMN process, starts it and executes all async jobs
+ * manually (the job executor is switched off in activiti-context.xml).
+ * The test fails if the process does not run to completion.
+ */
 @RunWith(SpringJUnit4ClassRunner.class)
 @ContextConfiguration("activiti-context.xml")
 public class TestingTransaction extends AbstractTest {
 
-	@Autowired
-	private RuntimeService runtimeService;
+	private static final String PROCESS_KEY = "myProcess";
 
 	@Autowired
-	private TaskService taskService;
+	private RuntimeService runtimeService;
 
 	@Autowired
 	private RepositoryService repositoryService;
@@ -34,28 +36,24 @@ public class TestingTransaction extends AbstractTest {
 	private ProcessEngine processEngine;
 
 	@Test
-	public void test(){
+	public void processRunsToCompletion() {
 		repositoryService.createDeployment()
-        .addClasspathResource("diagrams/MyProcess.bpmn20.xml").deploy();
-		
-		System.out.println("Anzahl deploys: " + repositoryService.createProcessDefinitionQuery().count());
-		runtimeService.startProcessInstanceByKey("myProcess");
-		
+				.addClasspathResource("diagrams/MyProcess.bpmn20.xml").deploy();
+		assertEquals(1, repositoryService.createProcessDefinitionQuery()
+				.processDefinitionKey(PROCESS_KEY).count());
+
+		runtimeService.startProcessInstanceByKey(PROCESS_KEY);
+		assertEquals(1, runtimeService.createProcessInstanceQuery()
+				.processDefinitionKey(PROCESS_KEY).count());
+
 		ManagementService managementService = processEngine.getManagementService();
-		
-		while(!managementService.createJobQuery().executable().list().isEmpty()){
-			Job job = managementService.createJobQuery().executable().list().get(0);
-			System.out.println("ID: " + job.getId());
-			managementService.executeJob(job.getId());
+		List<Job> jobs = managementService.createJobQuery().executable().list();
+		while (!jobs.isEmpty()) {
+			managementService.executeJob(jobs.get(0).getId());
+			jobs = managementService.createJobQuery().executable().list();
 		}
 
-		
-//			try {
-//				Thread.sleep(3000);
-//			} catch (InterruptedException e) {
-//				// TODO Auto-generated catch block
-//				e.printStackTrace();
-//			}
-		System.out.println("Hello World!");
+		assertEquals(0, runtimeService.createProcessInstanceQuery()
+				.processDefinitionKey(PROCESS_KEY).count());
 	}
 }

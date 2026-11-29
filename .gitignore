@@ -1,0 +1,10 @@
+target/
+
+# IDE / OS files
+.DS_Store
+*.iml
+.idea/
+*.swp
+
+# Eclipse local state (.classpath, .project and .settings stay tracked)
+.metadata/
