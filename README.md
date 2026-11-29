@@ -26,29 +26,44 @@ Start
 ```
 
 - `first_top` is marked `activiti:async="true"`, so the engine creates a job
-  for it instead of running it inline. The job takes about five seconds
-  (the delegate sleeps while printing progress dots).
+  for it instead of running it inline. The job simulates work for
+  `workDurationMs` milliseconds (default 5000, see below) while printing
+  progress dots.
 - The join waits for both branches before `second` runs.
+
+### Process variables
+
+| Variable | Type | Default | Used by | Effect |
+| --- | --- | --- | --- | --- |
+| `workDurationMs` | number or numeric string, `>= 0` | `5000` | `Service_JavaDelegate` (`first_top`, `first_buttom`) | Simulated work time in ms. Invalid or negative values fail the task with an `IllegalArgumentException`. |
+
+Example: start the process with a short duration, e.g. `runtimeService.startProcessInstanceByKey("myProcess", vars)` with
+`vars.put("workDurationMs", 0)`.
 
 ## Tech stack
 
 | Area | Technology |
 | --- | --- |
-| Language | Java (source level 1.6 in the Eclipse settings) |
+| Language | Java, source/target 1.8 (`maven.compiler.*` in `pom.xml`) |
 | Process engine | Activiti 5.9 (`activiti-engine`, `activiti-spring`) |
 | DI / transactions | Spring 3.1.1 (context, JDBC, tx, test) |
 | Persistence | H2 (in-memory, test scope), OpenJPA 1.2.2 as JPA provider |
 | Logging | java.util.logging routed to SLF4J via `jul-to-slf4j`, log4j config for tests |
-| Tests | JUnit 4.10, SpringJUnit4ClassRunner |
+| Tests | JUnit 4.13.2, SpringJUnit4ClassRunner, `java.lang.reflect.Proxy` stubs for engine interfaces |
 | Build | Maven (`pom.xml`), Eclipse project files included |
+| CI | GitHub Actions (`.github/workflows/ci.yml`): JDK 8 (Temurin), `mvn -B verify` |
 
 ## Project structure
 
 ```
 pom.xml                                   Maven build and dependencies
+.github/workflows/ci.yml                  CI: build and tests on push and pull request
 .project / .classpath / .settings/        Eclipse / Activiti Designer project files
 src/main/java/services/                   Service tasks used by the BPMN process
 src/main/resources/diagrams/              BPMN process definition
+src/test/java/services/                   Unit tests for the service tasks (no engine)
+  ├─ Service_JavaDelegateTest.java        duration parsing and execution
+  └─ Service_ActivitiBehaviourTest.java   execution with and without business key
 src/test/java/transaction/                Integration test and its Spring context
   ├─ TestingTransaction.java              deploys, runs and checks the process
   ├─ AbstractTest.java                    routes java.util.logging to SLF4J
@@ -59,24 +74,31 @@ src/test/java/log4j*.{xml,properties}     test logging configuration
 
 ## Prerequisites
 
-- JDK 6 or newer (the code is compiled with Maven's defaults; the Eclipse
-  project is set to Java 1.6)
+- JDK 8 (the CI uses Temurin 8; the code targets Java 1.8 bytecode, so newer
+  JDKs that still support `-source 8` should work too)
 - Maven 3.x
 - Network access to Maven Central and to the Activiti repository configured
   in `pom.xml`
 
 ## Build and run
 
-Run the integration test, which is the only executable entry point:
+Run all tests (unit and integration tests):
 
 ```bash
 mvn test
 ```
 
-The test deploys `MyProcess`, starts an instance, executes the async job
-manually and asserts that no instance of the process is left afterwards.
-Expect console output from the service tasks and roughly 5 seconds of
-delay for the async job.
+- `services.Service_JavaDelegateTest` and `services.Service_ActivitiBehaviourTest`
+  check the duration handling and the service behavior without an engine.
+- `transaction.TestingTransaction` deploys `MyProcess`, starts an instance
+  with `workDurationMs = 0`, executes the one async job manually, and asserts
+  that exactly one job ran and that no instance of the process is left.
+
+To run the same checks as CI (tests plus packaging):
+
+```bash
+mvn -B verify
+```
 
 To build the JAR without running the tests:
 
@@ -84,8 +106,17 @@ To build the JAR without running the tests:
 mvn package -DskipTests
 ```
 
+Running the process without the variable (default 5000 ms) takes about 5
+seconds longer; set `workDurationMs` to change it.
+
 In Eclipse, import the folder as an existing Maven project. The `.classpath`
 and `.project` files are already in place.
+
+## Continuous integration
+
+`.github/workflows/ci.yml` runs `mvn -B verify` on every push and pull
+request, on `ubuntu-latest` with Temurin JDK 8. The Maven cache is restored
+between runs.
 
 ## Configuration
 
